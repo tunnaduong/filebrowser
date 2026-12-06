@@ -16,8 +16,8 @@ jobs:
       - name: Checkout Quantum source
         uses: actions/checkout@v4
         with:
-          repository: gtsteffaniak/filebrowser
-          ref: v2.2.0-beta
+          repository: tunnaduong/filebrowser
+          ref: android-v2.2.0-beta
           path: quantum
 
       - name: Setup Go
