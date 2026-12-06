@@ -1,0 +1,76 @@
+
+name: Build FileBrowser Quantum - Android ARM64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android ARM64
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Quantum source
+        uses: actions/checkout@v4
+        with:
+          repository: gtsteffaniak/filebrowser
+          ref: v2.2.0-beta
+          path: quantum
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: true
+          cache-dependency-path: quantum/backend/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Update npm
+        run: npm install -g npm@latest
+
+      - name: Build frontend
+        working-directory: quantum/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Embed frontend
+        working-directory: quantum
+        run: |
+          mkdir -p backend/internal/web/dist
+          cp -r frontend/dist/. backend/internal/web/dist/
+
+      - name: Build Android ARM64
+        working-directory: quantum/backend
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: '0'
+        run: |
+          go version
+          go build \
+            -trimpath \
+            -ldflags="-s -w -X 'github.com/gtsteffaniak/filebrowser/backend/internal/version.CommitSHA=android-build' -X 'github.com/gtsteffaniak/filebrowser/backend/internal/version.Version=v2.2.0-beta-android'" \
+            -o filebrowser-quantum-android-arm64 \
+            .
+
+      - name: Verify binary
+        working-directory: quantum/backend
+        run: |
+          file filebrowser-quantum-android-arm64
+          readelf -h filebrowser-quantum-android-arm64
+          sha256sum filebrowser-quantum-android-arm64
+
+      - name: Upload Android binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: filebrowser-quantum-android-arm64
+          path: quantum/backend/filebrowser-quantum-android-arm64
+          retention-days: 30
